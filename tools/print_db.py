@@ -9,6 +9,8 @@ import shutil
 import sys
 import sqlite3
 
+import utils.transport
+import utils.session
 SCREENS = 0
 COLUMNS = 4
 ROWS = 4
