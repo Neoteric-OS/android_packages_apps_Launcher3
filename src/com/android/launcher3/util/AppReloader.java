@@ -7,16 +7,18 @@ import android.os.UserHandle;
 
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherModel;
+import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.model.tasks.PackageUpdatedTask;
 import android.content.pm.LauncherApps;
 import android.os.UserManager;
 import com.android.launcher3.util.ComponentKey;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-
-import com.android.launcher3.customization.IconDatabase;
 
 public class AppReloader {
     private static AppReloader sInstance;
@@ -59,10 +61,21 @@ public class AppReloader {
             for (LauncherActivityInfo info : mApps.getActivityList(null, user)) {
                 pkgsSet.add(info.getComponentName().getPackageName());
             }
-            for (String pkg : pkgsSet) {
-                reload(user, pkg);
+            reload(user, pkgsSet);
+        }
+    }
+
+    public void reloadOverrides() {
+        Set<ComponentKey> overrideKeys = new HashSet<>();
+        for (UserHandle user : mUsers.getUserProfiles()) {
+            for (LauncherActivityInfo info : mApps.getActivityList(null, user)) {
+                String pkg = info.getComponentName().getPackageName();
+                if (!IconDatabase.getOverridesForPackage(mContext, pkg, user).isEmpty()) {
+                    overrideKeys.add(new ComponentKey(info.getComponentName(), user));
+                }
             }
         }
+        reload(overrideKeys);
     }
 
     public void reload(ComponentKey key) {
@@ -70,8 +83,20 @@ public class AppReloader {
     }
 
     public void reload(Collection<ComponentKey> keys) {
+        Map<UserHandle, Set<String>> pkgsByUser = new HashMap<>();
         for (ComponentKey key : keys) {
-            reload(key);
+            pkgsByUser.computeIfAbsent(key.user, u -> new HashSet<>())
+                    .add(key.componentName.getPackageName());
+        }
+        for (Map.Entry<UserHandle, Set<String>> entry : pkgsByUser.entrySet()) {
+            reload(entry.getKey(), entry.getValue());
+        }
+    }
+
+    private void reload(UserHandle user, Set<String> pkgs) {
+        if (!pkgs.isEmpty()) {
+            mModel.enqueueModelUpdateTask(new PackageUpdatedTask(
+                    PackageUpdatedTask.OP_UPDATE, user, pkgs.toArray(new String[0])));
         }
     }
 

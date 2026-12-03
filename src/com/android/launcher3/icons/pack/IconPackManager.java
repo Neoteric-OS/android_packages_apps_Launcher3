@@ -13,14 +13,17 @@ import android.util.Log;
 
 import static com.android.launcher3.util.Executors.MODEL_EXECUTOR;
 
+import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherModel;
 import com.android.launcher3.util.ComponentKey;
 
 import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -70,38 +73,82 @@ public class IconPackManager extends BroadcastReceiver {
         filter.addAction(Intent.ACTION_PACKAGE_ADDED);
         filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
         filter.addAction(Intent.ACTION_PACKAGE_REPLACED);
+        filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
         filter.addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED);
 
         // Called when any app has been installed, enabled, disabled, updated or deleted.
-        context.getApplicationContext().registerReceiver(this, filter, null, mHandler);
+        Context appContext = context.getApplicationContext();
+        if (appContext == null) {
+            appContext = context;
+        }
+        appContext.registerReceiver(this, filter, null, mHandler);
     }
 
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent.getData() != null) {
             String pkg = intent.getData().getEncodedSchemeSpecificPart();
-            if (pkg != null) {
-                Log.d(TAG, "Received intent action " + intent.getAction() + " for " + pkg);
-                AppReloader appReloader = AppReloader.get(mContext);
+            if (pkg == null) {
+                return;
+            }
+            String action = intent.getAction();
+            boolean isReplacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false);
+            if ((Intent.ACTION_PACKAGE_REMOVED.equals(action)
+                    || Intent.ACTION_PACKAGE_ADDED.equals(action)) && isReplacing) {
+                // Replacement fires ADDED/REMOVED with EXTRA_REPLACING alongside PACKAGE_REPLACED.
+                return;
+            }
 
-                // Create a list of apps that are using the changed package icon pack,
-                // either through the global setting or with an override.
-                Set<ComponentKey> updateKeys = appReloader.withIconPack(pkg);
+            boolean wasProvider;
+            synchronized (this) {
+                wasProvider = mProviders.containsKey(pkg);
+            }
+            boolean isReferenced = pkg.equals(IconDatabase.getGlobal(mContext))
+                    || IconDatabase.hasOverrideForPack(mContext, pkg);
+            if (!wasProvider && !isReferenced && !isIconPackPackage(pkg)) {
+                return;
+            }
 
+            Log.d(TAG, "Received intent action " + action + " for " + pkg);
+            AppReloader appReloader = AppReloader.get(mContext);
+
+            // Create a list of apps that are using the changed package icon pack,
+            // either through the global setting or with an override.
+            Set<ComponentKey> updateKeys = (wasProvider || isReferenced)
+                    ? appReloader.withIconPack(pkg)
+                    : Collections.emptySet();
+
+            synchronized (this) {
                 // Remove the changed package from the providers to reload the application info.
                 mProviders.remove(pkg);
 
                 // This can reset the global preference, so do this after creating the list.
                 reloadProviders();
+            }
 
-                // Ensure all icons are up-to-date after this icon pack change.
-                // Calendar and clock information will automatically be reloaded by this call.
+            // Refresh provider state before reloading so cache freshness IDs stay current.
+            LauncherAppState.getInstance(mContext).getIconProvider().updateSystemState();
+
+            // Ensure all icons are up-to-date after this icon pack change.
+            // Calendar and clock information will automatically be reloaded by this call.
+            if (!updateKeys.isEmpty()) {
                 appReloader.reload(updateKeys);
             }
         }
     }
 
-    private void reloadProviders() {
+    private boolean isIconPackPackage(String pkg) {
+        PackageManager pm = mContext.getPackageManager();
+        for (String action : ICON_INTENT_ACTIONS) {
+            Intent intent = new Intent(action).setPackage(pkg);
+            if (!pm.queryIntentActivities(intent, PackageManager.GET_META_DATA).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private synchronized void reloadProviders() {
         PackageManager pm = mContext.getPackageManager();
         Set<ResolveInfo> info = new HashSet<>();
         for (Intent intent : ICON_INTENTS) {
@@ -142,7 +189,7 @@ public class IconPackManager extends BroadcastReceiver {
         }
     }
 
-    public Map<String, CharSequence> getProviderNames() {
+    public synchronized Map<String, CharSequence> getProviderNames() {
         Map<String, CharSequence> providerTitles = new HashMap<>();
         for (Map.Entry<String, IconPack> pack : mProviders.entrySet()) {
             providerTitles.put(pack.getKey(), pack.getValue().getTitle());
@@ -150,13 +197,29 @@ public class IconPackManager extends BroadcastReceiver {
         return providerTitles;
     }
 
-    public boolean packContainsActivity(String packPackage, ComponentName componentName) {
+    public synchronized boolean packContainsActivity(String packPackage, ComponentName componentName) {
         try {
             IconPack pack = mProviders.get(packPackage);
+            if (pack == null) {
+                return false;
+            }
             IconPack.Data data = pack.getData(mContext.getPackageManager());
             return data.drawables.containsKey(componentName);
         } catch (PackageManager.NameNotFoundException | XmlPullParserException | IOException ignored) {
             return false;
+        }
+    }
+
+    public synchronized List<ComponentName> getCalendarComponentsForPackage(
+            String packPackage, String targetPackage) {
+        try {
+            IconPack pack = mProviders.get(packPackage);
+            if (pack == null) {
+                return Collections.emptyList();
+            }
+            return pack.getCalendarComponentsForPackage(mContext.getPackageManager(), targetPackage);
+        } catch (PackageManager.NameNotFoundException | XmlPullParserException | IOException ignored) {
+            return Collections.emptyList();
         }
     }
 
@@ -167,7 +230,7 @@ public class IconPackManager extends BroadcastReceiver {
      * @param key Component for which an icon should be extracted.
      * @return Resolver that loads the icon, or null if there is no resolution strategy.
      */
-    public IconResolver resolve(ComponentKey key) {
+    public synchronized IconResolver resolve(ComponentKey key) {
         String packPackage = IconDatabase.getByComponent(mContext, key);
         if (mProviders.containsKey(packPackage)) {
             // The icon provider package is available.

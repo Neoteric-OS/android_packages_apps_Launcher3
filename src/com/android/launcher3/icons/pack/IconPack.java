@@ -40,12 +40,24 @@ class IconPack {
         return mPackageLabel;
     }
 
-    Data getData(PackageManager pm)
+    synchronized Data getData(PackageManager pm)
             throws PackageManager.NameNotFoundException, XmlPullParserException, IOException {
         if (mData == null) {
             mData = IconPackParser.parsePackage(pm, getResources(pm), getPackage());
         }
         return mData;
+    }
+
+    List<ComponentName> getCalendarComponentsForPackage(PackageManager pm, String packageName)
+            throws PackageManager.NameNotFoundException, XmlPullParserException, IOException {
+        Data data = getData(pm);
+        List<ComponentName> matches = new ArrayList<>();
+        for (ComponentName cn : data.calendarPrefix.keySet()) {
+            if (cn.getPackageName().equals(packageName)) {
+                matches.add(cn);
+            }
+        }
+        return matches;
     }
 
     int getDrawableId(PackageManager pm, ComponentName name)
@@ -56,7 +68,8 @@ class IconPack {
         return res.getIdentifier(data.drawables.get(name), "drawable", pkg);
     }
 
-    private Resources getResources(PackageManager pm) throws PackageManager.NameNotFoundException {
+    private synchronized Resources getResources(PackageManager pm)
+            throws PackageManager.NameNotFoundException {
         if (mRes == null) {
             mRes = pm.getResourcesForApplication(getPackage());
         }

@@ -37,6 +37,7 @@ import com.android.launcher3.util.PluginManagerWrapper
 import com.android.systemui.plugins.IconProcessorPlugin
 import com.android.systemui.plugins.PluginLifecycleManager
 import com.android.systemui.plugins.PluginListener
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Provider
 
@@ -67,6 +68,9 @@ constructor(
         mSystemState.withAdditionalValues(
             (appInfo.sourceDir?.hashCode() ?: 0).toString(),
             appInfo.longVersionCode.toString(),
+            (appInfo.sourceDir?.let { File(it).lastModified() } ?: 0L).toString(),
+            (appInfo.splitSourceDirs?.contentHashCode() ?: 0).toString(),
+            (appInfo.resourceDirs?.contentHashCode() ?: 0).toString(),
         )
 
     override fun loadPackageIcon(

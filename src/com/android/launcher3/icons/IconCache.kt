@@ -457,11 +457,14 @@ constructor(
         filteredList: List<IconRequestInfo<T>>,
     ) {
         val duplicateIconRequestsMap = filteredList.groupBy { it.itemInfo.targetComponent!! }
+        val staleEntries = ArrayList<Pair<ComponentName, LauncherActivityInfo>>()
+        val userSerial = getSerialNumberForUser(sectionKey.user)
         Trace.beginSection("loadIconSubsectionWithDatabase")
         try {
             createBulkQueryCursor(filteredList, sectionKey.user, sectionKey.lookupFlag).use { c ->
                 // Database title and icon loading
                 val componentNameColumnIndex = c.getColumnIndexOrThrow(COLUMN_COMPONENT)
+                val freshnessColumnIndex = c.getColumnIndex(COLUMN_FRESHNESS_ID)
                 c.asSequence().forEach { _ ->
                     val cn =
                         ComponentName.unflattenFromString(c.getString(componentNameColumnIndex))
@@ -475,11 +478,30 @@ constructor(
                         return@forEach
                     }
 
+                    val lai = duplicateIconRequests[0].launcherActivityInfo
+                    val isArchived =
+                        Flags.restoreArchivedAppIconsFromDb() &&
+                            ATLEAST_V &&
+                            lai != null &&
+                            lai.applicationInfo.isArchived
+                    if (lai != null && !isArchived && freshnessColumnIndex >= 0) {
+                        val dbFreshness = c.getString(freshnessColumnIndex) ?: ""
+                        val currentFreshness =
+                            LauncherActivityCachingLogic.getFreshnessIdentifier(lai, iconProvider)
+                                ?.toString()
+                        if (currentFreshness != null && dbFreshness != currentFreshness) {
+                            // Refresh stale entries immediately so first bind doesn't show old icons.
+                            remove(cn, sectionKey.user)
+                            staleEntries.add(cn to lai)
+                            return@forEach
+                        }
+                    }
+
                     val entry =
                         cacheLocked(
                             cn,
                             sectionKey.user,
-                            { duplicateIconRequests[0].launcherActivityInfo },
+                            { lai },
                             LauncherActivityCachingLogic,
                             sectionKey.lookupFlag,
                             c,
@@ -491,6 +513,25 @@ constructor(
             Log.d(TAG, "Error reading icon cache", e)
         } finally {
             Trace.endSection()
+        }
+
+        if (staleEntries.isNotEmpty()) {
+            staleEntries.forEach { (cn, lai) ->
+                iconDb.delete(
+                    "$COLUMN_COMPONENT = ? AND $COLUMN_USER = ?",
+                    arrayOf(cn.flattenToString(), userSerial.toString()),
+                )
+                addIconToDBAndMemCache(lai, LauncherActivityCachingLogic, userSerial)
+                val entry =
+                    cacheLocked(
+                        cn,
+                        sectionKey.user,
+                        { lai },
+                        LauncherActivityCachingLogic,
+                        sectionKey.lookupFlag,
+                    )
+                duplicateIconRequestsMap[cn]?.forEach { applyCacheEntry(entry, it.itemInfo) }
+            }
         }
 
         Trace.beginSection("loadIconSubsectionWithFallback")
