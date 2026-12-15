@@ -19,8 +19,9 @@
     <string name="misc_category_summary">其他选项</string>
     <string name="general_category_title">常规</string>
     <string name="interface_category_title">界面</string>
-    <string name="search_bar_category_title">搜索栏</string>
-    <string name="quickspace_category_title">概览</string>
+    <string name="search_category_title">搜索</string>
+    <string name="size_category_title">大小</string>
+    <string name="icon_pack_preview_title">预览</string>
 
     <!-- Developer options -->
     <string name="dev_options_title">开发者选项</string>
@@ -32,12 +33,14 @@
     <string name="settings_lock_layout_summary_off">可以在主屏上添加、移除或移动图标和小部件</string>
     <string name="settings_edit_widgets_error">无法在主屏上添加小部件</string>
 
+    <!-- Search bar -->
+    <string name="pref_show_hotseat_qsb_title">显示搜索栏</string>
+    <string name="pref_show_hotseat_qsb_summary">位于主屏底部</string>
+
     <!-- Settings title to show Google Now at -1 screen on launcher. [CHAR LIMIT=50] -->
     <string name="title_show_google_app">滑动访问 Google 应用</string>
-
     <!-- Settings message explaining when the -1 screen is available on an LTR device. [CHAR LIMIT=100] -->
     <string name="msg_minus_one_on_left">从主屏右滑时可见</string>
-
     <!-- Settings message explaining when the -1 screen is available on an RTL device. [CHAR LIMIT=100] -->
     <string name="msg_minus_one_on_right">从主屏左滑时可见</string>
 
@@ -61,33 +64,12 @@
 
     <!-- Font size -->
     <string name="font_size_title">字体大小</string>
-
-    <!-- Hotseat searchbar -->
-    <string name="label_search">搜索</string>
-    <string name="label_lens">Google Lens</string>
-    <string name="label_voice_search">语音搜索</string>
-    <string name="dock_search_title">Google搜索栏</string>
-    <string name="dock_search_summary">底部应用坞中的搜索栏</string>
-
-    <!-- Kill App recents action shortcut -->
-    <string name="recent_task_option_kill_app">强制关闭</string>
-    <string name="recents_app_killed">应用已关闭</string>
-
-    <!-- Hotseat Background -->
-    <string name="hotseat_bg_title">Hotseat背景</string>
-    <string name="hotseat_bg_summary">为应用坞添加半透明背景</string>
+    <!-- Slider value for the icon and font size preferences, e.g. 100% -->
+    <string name="size_percentage"><xliff:g id="percentage" example="100">%1$d</xliff:g>%%</string>
 
     <!-- Wallpaper scrolling -->
     <string name="allow_wallpaper_scrolling">壁纸滚动</string>
     <string name="allow_wallpaper_scrolling_summary">为多个屏幕提供壁纸滚动效果</string>
-
-    <!-- Wallpaper zooming -->
-    <string name="allow_wallpaper_zooming">壁纸缩放</string>
-    <string name="allow_wallpaper_zooming_summary">在使用应用抽屉或最近应用时缩放壁纸</string>
-
-    <!-- Homescreen Statusbar -->
-    <string name="show_statusbar_title">显示状态栏</string>
-    <string name="show_statusbar_summary">在主屏上显示状态栏</string>
 
     <!-- Top shadow -->
     <string name="show_top_shadow_title">显示顶部阴影</string>
@@ -96,10 +78,15 @@
     <!-- DT2S -->
     <string name="pref_sleep_gesture_title">双击休眠</string>
     <string name="pref_sleep_gesture_summary">双击空白区域关闭屏幕</string>
+    <!-- Additional shape options in customization picker -->
+    <string name="pebble_shape_title">鹅卵石形</string>
+    <string name="vessel_shape_title">容器形</string>
+    <string name="pure_square_shape_title">纯正方形</string>
+    <string name="squircle_shape_title">圆角方形</string>
+    <string name="tapered_rect_shape_title">梯形矩形</string>
+    <string name="teardrop_shape_title">水滴形</string>
+    <string name="rounded_rect_shape_title">圆角矩形</string>
 
-    <!-- Force monochrome icons -->
-    <string name="pref_force_monochrome_themed_icons_title">强制主题图标</string>
-    <string name="pref_force_monochrome_themed_icons_summary">为没有图标的应用生成主题图标（需要重新切换主题图标）</string>
 
     <!-- App drawer searchbar -->
     <string name="drawer_search_title">应用搜索栏</string>
@@ -114,11 +101,6 @@
     <!-- Dark Status Bar -->
     <string name="perf_dark_status_bar_title">深色状态栏</string>
     <string name="perf_dark_status_bar_summary">在主屏上使用深色状态栏</string>
-
-    <!-- Lock -->
-    <string name="action_lock">锁定/解锁应用</string>
-    <string name="unlock_app">解锁的应用在最近任务中</string>
-    <string name="lock_app">锁定的应用在最近任务中</string>
 
     <!-- App drawer scrollbar -->
     <string name="drawer_scrollbar_title">滚动条</string>
@@ -137,10 +119,6 @@
     <string name="work_apps_paused_info_body_custom">您的工作应用无法发送通知，使用电池或访问位置</string>
     <string name="work_apps_paused_telephony_unavailable_body_custom">您的工作应用无法接收电话或短信，发送通知，使用电池或访问位置</string>
 
-    <!-- Taskbar -->
-    <string name="pref_allow_phone_taskbar_title">使用任务栏</string>
-    <string name="pref_allow_phone_taskbar_summary">随时打开和切换应用</string>
-
     <!-- AppInfo -->
     <string name="app_info_source">来源</string>
     <string name="app_info_source_system">系统</string>
@@ -154,19 +132,22 @@
     <string name="icon_pack_add">安装更多</string>
     <string name="icon_pack_no_market">没有可用的应用商店</string>
 
-    <!-- Smartspace -->
-    <string name="smartspace_pref_title">概览</string>
-    <string name="smartspace_pref_summary">在主屏顶部显示概览</string>
-
     <!-- Auto keyboard -->
     <string name="pref_auto_keyboard_title">自动键盘</string>
     <string name="pref_auto_keyboard_summary">展开抽屉时自动开始搜索</string>
 
-    <!-- Haptics on DT2S -->
-    <string name="pref_haptics_on_dt2s_title">双击休眠时的触觉反馈</string>
-    <string name="pref_haptics_on_dt2s_summary">是否在执行双击休眠手势时启用触觉反馈</string>
+    <!-- A widget category label for grouping widgets related to battery. [CHAR_LIMIT=30] -->
+    <string name="widget_category_battery">电池</string>
 
-    <!-- Circle to Search -->
-    <string name="pref_allow_cts_title">按下搜索</string>
+    <!-- A widget category label for grouping widgets related to weather. [CHAR_LIMIT=30] -->
+    <string name="widget_category_weather">天气</string>
 
+    <!-- Smartspace -->
+    <string name="smartspace_pref_title">概览</string>
+    <string name="smartspace_pref_summary">在主屏顶部显示概览</string>
+
+    <!-- Lock -->
+    <string name="action_lock">锁定/解锁应用</string>
+    <string name="unlock_app">解锁的应用在最近任务中</string>
+    <string name="lock_app">锁定的应用在最近任务中</string>
 </resources>
