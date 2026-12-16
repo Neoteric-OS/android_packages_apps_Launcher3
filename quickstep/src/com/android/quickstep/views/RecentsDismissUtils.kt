@@ -68,6 +68,8 @@ constructor(
     private val activityManagerWrapper: ActivityManagerWrapper,
     private val msdlPlayerWrapper: MSDLPlayerWrapper,
 ) {
+    private var isDismissingAllTasks = false
+
     @AssistedFactory
     interface Factory {
         fun create(recentsView: RecentsView<*, *>): RecentsDismissUtils
@@ -333,12 +335,14 @@ constructor(
 
     /** Dismisses all */
     fun dismissAllTasks() {
+        if (isDismissingAllTasks) return
+        isDismissingAllTasks = true
         val allDismissSprings =
             recentsView.mUtils.taskViews
                 .reversed()
                 .filter { taskView -> recentsView.isTaskViewVisible(taskView) }
                 .mapNotNull { createDismissedTaskViewSpringAnimation(it) }
-        SpringSet(SpringAnimation(FloatValueHolder()).setSpring(SpringForce(1f)))
+        SpringSet(SpringAnimation(FloatValueHolder()).setSpring(SpringForce(1f)), 1f)
             .playTogether(allDismissSprings)
             .addEndListener {
                 with(recentsView) {
@@ -350,6 +354,7 @@ constructor(
 
                     // Remove all the task views now
                     finishRecentsAnimation(/* toHome */ true, /* shouldPip */ false) {
+                        isDismissingAllTasks = false
                         uiHelperExecutor.execute { activityManagerWrapper.removeAllRecentTasks() }
                         removeAllTaskViews()
                         if (!mUtils.isInDesktopFirstMode()) {
@@ -1449,7 +1454,7 @@ constructor(
 
         fun playTogether(springs: List<SpringAnimation>): SpringSet {
             springs.forEach {
-                trackSpring(it)
+                trackSpring(it, it.spring?.finalPosition ?: 0f)
                 addStartListener { it.start() }
             }
             return this

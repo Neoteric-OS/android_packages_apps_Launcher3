@@ -239,6 +239,8 @@ public class TaskOverlayFactory {
         private void clearAllTasks() {
             final RecentsView recentsView =
                     mTaskContainer.getTaskView().getRecentsView();
+            // Task has already been dismissed
+            if (recentsView == null) return;
             recentsView.dismissAllTasks();
         }
 
@@ -412,7 +414,7 @@ public class TaskOverlayFactory {
 
             @Override
             public void onClearAllTasksRequested() {
-                endLiveTileMode(TaskOverlay.this::clearAllTasks);
+                clearAllTasks();
             }
         }
     }

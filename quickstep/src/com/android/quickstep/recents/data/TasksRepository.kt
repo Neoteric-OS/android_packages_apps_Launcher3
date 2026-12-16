@@ -34,6 +34,7 @@ import com.android.systemui.shared.recents.model.Task
 import com.android.systemui.shared.recents.model.Task.TaskKey
 import com.android.systemui.shared.recents.model.ThumbnailData
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -203,42 +204,14 @@ constructor(
     }
 
     private suspend fun fetchThumbnail(task: Task) {
-        if (enableLowResThumbnailPreloading()) {
-            if (highResThumbnailsRequired) {
-                val thumbnailFromDataSource =
-                    getThumbnailFromDataSource(task, ANY_RES, shouldMakeRequestIfNeeded = false)
-                        ?.also { updateThumbnail(task.key.id, it) }
-
-                val thumbnailIsHighRes = thumbnailFromDataSource?.reducedResolution == false
-                if (!thumbnailIsHighRes) {
-                    updateThumbnail(task.key.id, getThumbnailFromDataSource(task, HIGH_RES))
-                }
-            } else {
-                updateThumbnail(task.key.id, getThumbnailFromDataSource(task, ANY_RES))
-                highResThumbnailListeners[task.key.id] =
-                    fun() {
-                        val isTaskVisible = taskRequests.containsKey(task.key.id)
-                        if (!isTaskVisible) return
-
-                        val alreadyHighRes =
-                            tasks.value[task.key.id]?.thumbnail?.reducedResolution == false
-                        if (alreadyHighRes) return
-
-                        recentsCoroutineScope.launch(lightweightBackgroundDispatcher) {
-                            val thumbnailData = getThumbnailFromDataSource(task, HIGH_RES)
-                            if (thumbnailData?.thumbnail == null) return@launch
-                            updateThumbnail(task.key.id, thumbnailData)
-                        }
-                    }
-            }
-        } else {
-            updateThumbnail(task.key.id, getThumbnailFromDataSource(task))
-        }
-
+        val thumbnailChangeGeneration = AtomicInteger(0)
+        // Register before fetching so snapshot change events emitted while an async fetch is in
+        // flight are not missed, and track generations so stale fetches cannot overwrite them.
         taskVisualsChangedDelegate.registerTaskThumbnailChangedCallback(
             task.key,
             object : TaskThumbnailChangedCallback {
                 override fun onTaskThumbnailChanged(thumbnailData: ThumbnailData?) {
+                    thumbnailChangeGeneration.incrementAndGet()
                     updateThumbnail(task.key.id, thumbnailData)
                 }
 
@@ -256,11 +229,70 @@ constructor(
                     if (!isRequestedResHigherThanCurrent) return
 
                     recentsCoroutineScope.launch(lightweightBackgroundDispatcher) {
-                        updateThumbnail(task.key.id, getThumbnailFromDataSource(task))
+                        val generation = thumbnailChangeGeneration.get()
+                        val thumbnailData = getThumbnailFromDataSource(task)
+                        if (thumbnailChangeGeneration.get() == generation) {
+                            updateThumbnail(task.key.id, thumbnailData)
+                        }
                     }
                 }
             },
         )
+
+        if (enableLowResThumbnailPreloading()) {
+            if (highResThumbnailsRequired) {
+                val anyResGeneration = thumbnailChangeGeneration.get()
+                val thumbnailFromDataSource =
+                    getThumbnailFromDataSource(task, ANY_RES, shouldMakeRequestIfNeeded = false)
+                        ?.also {
+                            if (thumbnailChangeGeneration.get() == anyResGeneration) {
+                                updateThumbnail(task.key.id, it)
+                            }
+                        }
+
+                val thumbnailIsHighRes = thumbnailFromDataSource?.reducedResolution == false
+                if (!thumbnailIsHighRes && thumbnailChangeGeneration.get() == anyResGeneration) {
+                    val highResGeneration = thumbnailChangeGeneration.get()
+                    val highResThumbnail = getThumbnailFromDataSource(task, HIGH_RES)
+                    if (thumbnailChangeGeneration.get() == highResGeneration) {
+                        updateThumbnail(task.key.id, highResThumbnail)
+                    }
+                }
+            } else {
+                val anyResGeneration = thumbnailChangeGeneration.get()
+                val thumbnailData = getThumbnailFromDataSource(task, ANY_RES)
+                if (thumbnailChangeGeneration.get() == anyResGeneration) {
+                    updateThumbnail(task.key.id, thumbnailData)
+                }
+                highResThumbnailListeners[task.key.id] =
+                    fun() {
+                        val isTaskVisible = taskRequests.containsKey(task.key.id)
+                        if (!isTaskVisible) return
+
+                        val alreadyHighRes =
+                            tasks.value[task.key.id]?.thumbnail?.reducedResolution == false
+                        if (alreadyHighRes) return
+
+                        recentsCoroutineScope.launch(lightweightBackgroundDispatcher) {
+                            val highResGeneration = thumbnailChangeGeneration.get()
+                            val highResThumbnail = getThumbnailFromDataSource(task, HIGH_RES)
+                            if (
+                                highResThumbnail?.thumbnail == null ||
+                                    thumbnailChangeGeneration.get() != highResGeneration
+                            ) {
+                                return@launch
+                            }
+                            updateThumbnail(task.key.id, highResThumbnail)
+                        }
+                    }
+            }
+        } else {
+            val generation = thumbnailChangeGeneration.get()
+            val thumbnailData = getThumbnailFromDataSource(task)
+            if (thumbnailChangeGeneration.get() == generation) {
+                updateThumbnail(task.key.id, thumbnailData)
+            }
+        }
     }
 
     private fun updateIcon(taskId: Int, iconData: IconData) {
