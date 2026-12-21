@@ -550,6 +550,8 @@ public abstract class RecentsView<
      * [GroupedTaskInfo] is running. If a gesture is not in progress, this will be null.
      */
     private @Nullable GroupedTaskInfo mActiveGestureGroupedTaskInfo;
+    private boolean mPendingResetOnGestureEnd = false;
+    private final Runnable mOnResetRunnable = this::onReset;
 
     /**
      * Getting views should be done via {@link #getTaskViewFromPool(TaskViewType)}
@@ -2503,7 +2505,16 @@ public abstract class RecentsView<
 
     public void reset() {
         Log.d(TAG, "reset - mEnableDrawingLiveTile: " + mEnableDrawingLiveTile
-                + ", mRecentsAnimationController: " + mRecentsAnimationController);
+                + ", mRecentsAnimationController: " + mRecentsAnimationController
+                + ", isGestureActive: " + isGestureActive());
+        if (isGestureActive()) {
+            // Defer reset until the active gesture finishes so a completing or canceled state
+            // transition from a prior gesture (e.g. OVERVIEW -> NORMAL) cannot wipe the active
+            // gesture's running task, controller, or remote targets.
+            mPendingResetOnGestureEnd = true;
+            return;
+        }
+        mPendingResetOnGestureEnd = false;
         setCurrentTask(-1);
         mCurrentPageScrollDiff = 0;
         mIgnoreResetTaskId = -1;
@@ -2544,10 +2555,14 @@ public abstract class RecentsView<
         // visible anyway), so defer by a frame to get off the critical path, e.g. app to home.
         // Defer onto the main thread rather than the view message queue since this will not always
         // be called in the Recents In Window case.
-        MAIN_EXECUTOR.getHandler().post(this::onReset);
+        MAIN_EXECUTOR.getHandler().post(mOnResetRunnable);
     }
 
     private void onReset() {
+        if (isGestureActive()) {
+            mPendingResetOnGestureEnd = true;
+            return;
+        }
         setCurrentPage(0);
         LayoutUtils.setViewEnabled(mActionsView, true);
         if (mOrientationState.setGestureActive(false)) {
@@ -2662,6 +2677,8 @@ public abstract class RecentsView<
      */
     public void onGestureAnimationStart(GroupedTaskInfo groupedTaskInfo) {
         Log.d(TAG, "onGestureAnimationStart - groupedTaskInfo: " + groupedTaskInfo);
+        mPendingResetOnGestureEnd = false;
+        MAIN_EXECUTOR.getHandler().removeCallbacks(mOnResetRunnable);
         setActiveGestureGroupedTaskInfo(groupedTaskInfo);
 
         // This needs to be called before the other states are set since it can create the task view
@@ -2794,6 +2811,12 @@ public abstract class RecentsView<
         }
 
         mCurrentGestureEndTarget = null;
+        if (mPendingResetOnGestureEnd) {
+            mPendingResetOnGestureEnd = false;
+            if (!mEnableDrawingLiveTile && !mContainer.isRecentsViewVisible()) {
+                reset();
+            }
+        }
     }
 
     /**
@@ -4948,7 +4971,7 @@ public abstract class RecentsView<
                 + "- recentsAnimationController: " + recentsAnimationController
                 + ", recentsAnimationTargets: " + recentsAnimationTargets);
         mRecentsAnimationController = recentsAnimationController;
-        mSplitSelectStateController.setRecentsAnimationRunning(true);
+        mSplitSelectStateController.setRecentsAnimationRunning(recentsAnimationController != null);
         if (recentsAnimationTargets == null || recentsAnimationTargets.apps.length == 0) {
             return;
         }
@@ -5011,6 +5034,20 @@ public abstract class RecentsView<
     }
 
     /**
+     * Clears the recents animation controller only if {@code expectedController} is still the
+     * active controller held by this view, preventing a stale finish/cancel callback from
+     * clobbering a newer recents animation.
+     */
+    public void clearRecentsAnimationTargets(
+            @Nullable RecentsAnimationController expectedController) {
+        if (expectedController == null || mRecentsAnimationController != expectedController) {
+            return;
+        }
+        mRecentsAnimationController = null;
+        mSplitSelectStateController.setRecentsAnimationRunning(false);
+    }
+
+    /**
      * Finish recents animation.
      */
     public void finishRecentsAnimation(boolean toHome, @Nullable Runnable onFinishComplete) {
@@ -5059,14 +5096,18 @@ public abstract class RecentsView<
                         tx, null /* overlay */);
             }
         }
+        final RecentsAnimationController controller = mRecentsAnimationController;
         mBlurUtils.setDrawLiveTileBelowRecents(false);
-        mRecentsAnimationController.finish(
+        controller.finish(
                 toHome,
                 /* onFinishComplete= */ () -> {
                     if (onFinishComplete != null) {
                         onFinishComplete.run();
                     }
-                    onRecentsAnimationComplete();
+                    if (mRecentsAnimationController == null
+                            || mRecentsAnimationController == controller) {
+                        onRecentsAnimationComplete();
+                    }
                 },
                 sendUserLeaveHint,
                 /* reason= */ new ActiveGestureLog.CompoundString(

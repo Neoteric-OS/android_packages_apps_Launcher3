@@ -68,6 +68,8 @@ constructor(
     private val activityManagerWrapper: ActivityManagerWrapper,
     private val msdlPlayerWrapper: MSDLPlayerWrapper,
 ) {
+    private var isDismissingAllTasks = false
+
     @AssistedFactory
     interface Factory {
         fun create(recentsView: RecentsView<*, *>): RecentsDismissUtils
@@ -289,7 +291,8 @@ constructor(
                     }
                     previousDisplacement = currentDisplacement
 
-                    if (dismissedTaskView.isRunningTask && recentsView.enableDrawingLiveTile) {
+                    if (isDismissingLiveTile(dismissedTaskView)
+                            && recentsView.enableDrawingLiveTile) {
                         recentsView.runActionOnRemoteHandles { remoteTargetHandle ->
                             remoteTargetHandle.taskViewSimulator.taskSecondaryTranslation.value =
                                 taskDismissFloatProperty.getValue(dismissedTaskView)
@@ -333,12 +336,14 @@ constructor(
 
     /** Dismisses all */
     fun dismissAllTasks() {
+        if (isDismissingAllTasks) return
+        isDismissingAllTasks = true
         val allDismissSprings =
             recentsView.mUtils.taskViews
                 .reversed()
                 .filter { taskView -> recentsView.isTaskViewVisible(taskView) }
                 .mapNotNull { createDismissedTaskViewSpringAnimation(it) }
-        SpringSet(SpringAnimation(FloatValueHolder()).setSpring(SpringForce(1f)))
+        SpringSet(SpringAnimation(FloatValueHolder()).setSpring(SpringForce(1f)), 1f)
             .playTogether(allDismissSprings)
             .addEndListener {
                 with(recentsView) {
@@ -350,6 +355,7 @@ constructor(
 
                     // Remove all the task views now
                     finishRecentsAnimation(/* toHome */ true, /* shouldPip */ false) {
+                        isDismissingAllTasks = false
                         uiHelperExecutor.execute { activityManagerWrapper.removeAllRecentTasks() }
                         removeAllTaskViews()
                         if (!mUtils.isInDesktopFirstMode()) {
@@ -1021,7 +1027,7 @@ constructor(
             }
 
             // Run the final page snapping and relayout
-            if (dismissedTaskView?.isRunningTask == true && !isDismissingHomeTask) {
+            if (isDismissingLiveTile(dismissedTaskView) && !isDismissingHomeTask) {
                 finishRecentsAnimation(/* toHome */ true, /* shouldPip */ false, onFinishComplete)
             } else {
                 onFinishComplete()
@@ -1037,7 +1043,7 @@ constructor(
     private fun handleGroupTaskRemoval(dismissedTaskView: TaskView) {
         with(recentsView) {
             val groupTask = dismissedTaskView.groupTask ?: return
-            if (dismissedTaskView.isRunningTask) {
+            if (isDismissingLiveTile(dismissedTaskView)) {
                 finishRecentsAnimation(/* toHome */ true, /* shouldPip */ false) {
                     removeGroupTaskInternal(groupTask)
                 }
@@ -1050,6 +1056,17 @@ constructor(
                 .withItemInfo(dismissedTaskView.itemInfo)
                 .log(LauncherEvent.LAUNCHER_TASK_DISMISS_SWIPE_UP)
         }
+    }
+
+    private fun isDismissingLiveTile(dismissedTaskView: TaskView?): Boolean {
+        if (dismissedTaskView == null) return false
+        if (dismissedTaskView.isRunningTask) return true
+        if (!recentsView.enableDrawingLiveTile) return false
+        return recentsView.remoteTargetHandles?.any { handle ->
+            val targetTaskId =
+                handle.transformParams.targetSet?.firstAppTargetTaskId ?: INVALID_TASK_ID
+            targetTaskId != INVALID_TASK_ID && dismissedTaskView.containsTaskId(targetTaskId)
+        } == true
     }
 
     private fun getPageToSnapTo(dismissedTaskView: TaskView?): Int {
@@ -1449,7 +1466,7 @@ constructor(
 
         fun playTogether(springs: List<SpringAnimation>): SpringSet {
             springs.forEach {
-                trackSpring(it)
+                trackSpring(it, it.spring?.finalPosition ?: 0f)
                 addStartListener { it.start() }
             }
             return this

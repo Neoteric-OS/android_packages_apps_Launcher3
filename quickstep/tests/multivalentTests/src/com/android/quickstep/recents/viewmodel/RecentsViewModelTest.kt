@@ -109,6 +109,12 @@ class RecentsViewModelTest {
     }
 
     @Test
+    fun waitForRunningTaskShowScreenshotToUpdate_timesOutWhenNeverEnabled() = runTest {
+        systemUnderTest.setRunningTaskShowScreenshot(false)
+        systemUnderTest.waitForRunningTaskShowScreenshotToUpdate()
+    }
+
+    @Test
     fun waitForThumbnailsToUpdate() = runTest {
         // Given taskRepository with visible 2 tasks containing thumbnailData
         val thumbnailData1 = createThumbnailData().apply { snapshotId = 1 }
@@ -158,6 +164,18 @@ class RecentsViewModelTest {
     @Test
     fun waitForThumbnailsToUpdate_null() = runTest {
         systemUnderTest.waitForThumbnailsToUpdate(null)
+    }
+
+    @Test
+    fun waitForThumbnailsToUpdate_timesOutWhenMatchingSnapshotNeverArrives() = runTest {
+        val staleThumbnailData = createThumbnailData().apply { snapshotId = 1 }
+        tasksRepository.seedTasks(tasks)
+        tasksRepository.seedThumbnailData(mapOf(1 to staleThumbnailData))
+        systemUnderTest.updateVisibleTasks(listOf(1))
+
+        systemUnderTest.waitForThumbnailsToUpdate(
+            mapOf(1 to createThumbnailData().apply { snapshotId = 99 })
+        )
     }
 
     private fun createTaskWithId(taskId: Int) =

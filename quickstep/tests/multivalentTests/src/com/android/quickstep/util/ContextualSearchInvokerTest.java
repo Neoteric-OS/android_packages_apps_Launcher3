@@ -52,6 +52,7 @@ import androidx.test.filters.SmallTest;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.quickstep.BaseContainerInterface;
 import com.android.quickstep.DeviceConfigWrapper;
+import com.android.quickstep.RecentsAnimationController;
 import com.android.quickstep.SystemUiProxy;
 import com.android.quickstep.TopTaskTracker;
 import com.android.quickstep.views.RecentsView;
@@ -334,6 +335,32 @@ public class ContextualSearchInvokerTest {
                 finishRecentsAnimationCaptor.capture());
         // Don't run finishRecentsAnimation's callback. Therefore ContextualSearch should not start.
         verify(mMockContextualSearchManager, never()).startContextualSearch(anyInt(), any());
+        verifyNoMoreInteractions(mMockStatsLogManager);
+    }
+
+    @Test
+    public void invokeContextualSearchUncheckedWithHaptic_liveTile_skipsFinishIfControllerChanged() {
+        when(mMockContainerInterface.isInLiveTileMode()).thenReturn(true);
+        RecentsAnimationController originalController =
+                org.mockito.Mockito.mock(RecentsAnimationController.class);
+        RecentsAnimationController newerController =
+                org.mockito.Mockito.mock(RecentsAnimationController.class);
+        when(mMockRecentsView.getRecentsAnimationController()).thenReturn(originalController);
+        ArgumentCaptor<Runnable> switchToScreenshotCaptor = ArgumentCaptor.forClass(Runnable.class);
+
+        assertTrue("Expected invocation unchecked to succeed",
+                mContextualSearchInvoker.invokeContextualSearchUncheckedWithHaptic(
+                        CONTEXTUAL_SEARCH_ENTRY_POINT));
+        verify(mMockRecentsView).switchToScreenshot(switchToScreenshotCaptor.capture());
+
+        // Simulate a newer recents animation replacing the original controller before
+        // switchToScreenshot finishes.
+        when(mMockRecentsView.getRecentsAnimationController()).thenReturn(newerController);
+        switchToScreenshotCaptor.getValue().run();
+
+        verify(mMockRecentsView, never()).finishRecentsAnimation(anyBoolean(), anyBoolean(), any());
+        verify(mMockContextualSearchManager).startContextualSearch(
+                eq(CONTEXTUAL_SEARCH_ENTRY_POINT), any());
         verifyNoMoreInteractions(mMockStatsLogManager);
     }
 

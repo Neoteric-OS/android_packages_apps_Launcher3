@@ -628,16 +628,21 @@ public abstract class AbsSwipeUpHandler<
             HashMap<Integer, ThumbnailData> snapshots =
                     mGestureState.consumeRecentsAnimationCanceledSnapshot();
             if (snapshots != null) {
+                final RecentsAnimationController controller = mRecentsAnimationController;
                 mRecentsView.switchToScreenshot(snapshots, () -> {
-                    if (mRecentsAnimationController != null) {
-                        mRecentsAnimationController.finish(
+                    if (controller != null) {
+                        controller.finish(
                                 /* toHome= */ true,
                                 /* onFinishComplete= */ () -> {},
                                 new ActiveGestureLog.CompoundString(
                                         "AbsSwipeUpHandler.onActivityInit: switch to screenshot on "
                                                 + "recents animation canceled"));
                     }
-                    mRecentsView.onRecentsAnimationComplete();
+                    if (mRecentsView != null
+                            && (mRecentsView.getRecentsAnimationController() == null
+                                    || mRecentsView.getRecentsAnimationController() == controller)) {
+                        mRecentsView.onRecentsAnimationComplete();
+                    }
                 });
             }
         });
@@ -1152,10 +1157,11 @@ public abstract class AbsSwipeUpHandler<
         mContextInitListener.unregister(reason);
         mStateCallback.setStateOnUiThread(STATE_GESTURE_CANCELLED | STATE_HANDLER_INVALIDATED);
         // Defer clearing the controller and the targets until after we've updated the state
+        RecentsAnimationController controller = mRecentsAnimationController;
         mRecentsAnimationController = null;
         mRecentsAnimationTargets = null;
         if (mRecentsView != null) {
-            mRecentsView.setRecentsAnimationTargets(null, null);
+            mRecentsView.clearRecentsAnimationTargets(controller);
         }
         if (!mGestureState.useSyntheticRecentsTransition()) {
             maybeHandleUnfinishedTaskLaunch(reason);
@@ -2499,6 +2505,9 @@ public abstract class AbsSwipeUpHandler<
 
         if (mRecentsView != null) {
             mRecentsView.onGestureAnimationEnd();
+            if (mStateCallback.hasStates(STATE_FINISH_WITH_NO_END)) {
+                mRecentsView.clearRecentsAnimationTargets(mRecentsAnimationController);
+            }
         }
         if (mGestureAnimationEndCallback != null) {
             mGestureAnimationEndCallback.run();
@@ -2684,6 +2693,11 @@ public abstract class AbsSwipeUpHandler<
             return;
         }
         endLauncherTransitionController();
+        if (mRecentsAnimationController != null
+                && mRecentsView.getRecentsAnimationController() != mRecentsAnimationController) {
+            mRecentsView.setRecentsAnimationTargets(
+                    mRecentsAnimationController, mRecentsAnimationTargets);
+        }
         mRecentsView.onSwipeUpAnimationSuccess();
         mTaskAnimationManager.setLiveTileCleanUpHandler(() -> {
             mRecentsView.cleanupRemoteTargets();
@@ -2856,7 +2870,7 @@ public abstract class AbsSwipeUpHandler<
         mRecentsAnimationController = null;
         mRecentsAnimationTargets = null;
         if (mRecentsView != null) {
-            mRecentsView.setRecentsAnimationTargets(null, null);
+            mRecentsView.clearRecentsAnimationTargets(controller);
         }
     }
 

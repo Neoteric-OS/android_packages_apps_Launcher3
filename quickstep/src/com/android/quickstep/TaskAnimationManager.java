@@ -226,18 +226,27 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
                     && (recentsView = container.getOverviewPanel()) != null
                     && baseContainerInterface.isInLiveTileMode()
                     && recentsView.getRecentsAnimationController() != null) {
+                final RecentsAnimationController controller =
+                        recentsView.getRecentsAnimationController();
+                Runnable onFinishComplete = () -> {
+                    Log.d(TAG, "startRecentsAnimation - finished Recents "
+                            + "animation via RecentsView for display "
+                            + taskAnimationManager.mDisplayId);
+                    if (runningAnimationCount.decrementAndGet() == 0) {
+                        onRunningRecentsAnimationFinished.run();
+                    }
+                };
                 recentsView.switchToScreenshot(/* thumbnailDatas= */ null,
-                        /* onFinishRunnable= */ () -> recentsView.finishRecentsAnimation(
-                                /* toHome= */ true,
-                                /* shouldPip= */ false,
-                                /* onFinishComplete= */ () -> {
-                                    Log.d(TAG, "startRecentsAnimation - finished Recents "
-                                            + "animation via RecentsView for display "
-                                            + taskAnimationManager.mDisplayId);
-                                    if (runningAnimationCount.decrementAndGet() == 0) {
-                                        onRunningRecentsAnimationFinished.run();
-                                    }
-                                }));
+                        /* onFinishRunnable= */ () -> {
+                            if (recentsView.getRecentsAnimationController() == controller) {
+                                recentsView.finishRecentsAnimation(
+                                        /* toHome= */ true,
+                                        /* shouldPip= */ false,
+                                        onFinishComplete);
+                            } else {
+                                onFinishComplete.run();
+                            }
+                        });
             } else {
                 taskAnimationManager.finishRunningRecentsAnimation(
                         /* toHome= */ false ,
@@ -544,8 +553,13 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
         if (recentsView == null) {
             return false;
         }
-        recentsView.switchToScreenshot(null, () -> recentsView.finishRecentsAnimation(
-                true /* toHome */, false /* shouldPip */, null));
+        RecentsAnimationController controller = recentsView.getRecentsAnimationController();
+        recentsView.switchToScreenshot(null, () -> {
+            if (recentsView.getRecentsAnimationController() == controller) {
+                recentsView.finishRecentsAnimation(
+                        true /* toHome */, false /* shouldPip */, null);
+            }
+        });
         return true;
     }
 

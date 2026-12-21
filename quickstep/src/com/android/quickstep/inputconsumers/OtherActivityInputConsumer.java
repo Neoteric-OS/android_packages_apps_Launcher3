@@ -40,6 +40,8 @@ import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.window.TransitionInfo;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 
 import com.android.launcher3.R;
@@ -64,9 +66,11 @@ import com.android.quickstep.util.ActiveGestureProtoLogProxy;
 import com.android.quickstep.util.CachedEventDispatcher;
 import com.android.quickstep.util.MotionPauseDetector;
 import com.android.quickstep.util.NavBarPosition;
+import com.android.systemui.shared.recents.model.ThumbnailData;
 import com.android.systemui.shared.system.InputChannelCompat.InputEventReceiver;
 import com.android.systemui.shared.system.InputMonitorCompat;
 
+import java.util.HashMap;
 import java.util.function.Consumer;
 
 /**
@@ -302,8 +306,9 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
                     if (!needDeferDown()) {
                         // Normal gesture, ensure we pass the drag slop before we start tracking
                         // the gesture
-                        if (mGestureState.isTrackpadGesture() || Math.abs(displacement)
-                                > mTouchSlop) {
+                        if (mGestureState.isTrackpadGesture()
+                                || (Math.abs(displacement) > mTouchSlop
+                                        && !mGestureState.isInExtendedSlopRegion())) {
                             mPassedWindowMoveSlop = true;
                             mStartDisplacement = -mTouchSlop;
                         }
@@ -482,7 +487,9 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
         }
 
         boolean isCanceled = ev.getActionMasked() == ACTION_CANCEL;
-        if (mPassedWindowMoveSlop && mInteractionHandler != null) {
+        boolean isForceCanceledWithCallback =
+                isCanceled && mForceFinishRecentsTransitionCallback != null;
+        if (mPassedWindowMoveSlop && mInteractionHandler != null && !isForceCanceledWithCallback) {
             if (isCanceled) {
                 mInteractionHandler.onGestureCancelled();
             } else {
@@ -526,6 +533,7 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
                 } else {
                     // The animation hasn't started yet, so insert a replacement handler into the
                     // callbacks which immediately finishes the animation after it starts.
+                    mCleanupHandler.setOnFinishComplete(mForceFinishRecentsTransitionCallback);
                     mActiveCallbacks.addListener(mCleanupHandler);
                 }
             }
@@ -611,22 +619,53 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
     private static class FinishImmediatelyHandler
             implements RecentsAnimationCallbacks.RecentsAnimationListener {
 
+        private @Nullable Runnable mOnFinishComplete;
+
+        void setOnFinishComplete(@Nullable Runnable onFinishComplete) {
+            mOnFinishComplete = onFinishComplete;
+        }
+
+        @Nullable
+        private Runnable takeOnFinishComplete() {
+            Runnable callback = mOnFinishComplete;
+            mOnFinishComplete = null;
+            return callback;
+        }
+
         @Override
         public void onRecentsAnimationStart(RecentsAnimationController controller,
                 RecentsAnimationTargets targets, TransitionInfo transitionInfo) {
             if (DEBUG) {
                 Log.d(TAG, "FinishImmediatelyHandler: queuing callback");
             }
+            final Runnable onFinishComplete = takeOnFinishComplete();
             Utilities.postAsyncCallback(MAIN_EXECUTOR.getHandler(), () -> {
                 if (DEBUG) {
                     Log.d(TAG, "FinishImmediatelyHandler: running callback");
                 }
                 controller.finish(
                         /* toHome= */ false,
-                        /* onFinishComplete= */ null,
+                        /* onFinishComplete= */ onFinishComplete,
                         /* reason= */ new ActiveGestureLog.CompoundString(
                                 "OtherActivityInputConsumer.FinishImmediatelyHandler"));
             });
+        }
+
+        @Override
+        public void onRecentsAnimationCanceled(
+                @NonNull HashMap<Integer, ThumbnailData> thumbnailDatas) {
+            Runnable onFinishComplete = takeOnFinishComplete();
+            if (onFinishComplete != null) {
+                onFinishComplete.run();
+            }
+        }
+
+        @Override
+        public void onRecentsAnimationStartTimedOut() {
+            Runnable onFinishComplete = takeOnFinishComplete();
+            if (onFinishComplete != null) {
+                onFinishComplete.run();
+            }
         }
     }
 }

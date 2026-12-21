@@ -59,7 +59,11 @@ constructor(
         recentsCoroutineScope.launch(lightweightBackgroundDispatcher) {
             recentsViewModel.waitForRunningTaskShowScreenshotToUpdate()
             recentsViewModel.waitForThumbnailsToUpdate(updatedThumbnails)
-            withContext(mainDispatcher) { ViewUtils.postFrameDrawn(taskView, onFinishRunnable) }
+            withContext(mainDispatcher) {
+                if (!ViewUtils.postFrameDrawn(taskView, onFinishRunnable)) {
+                    onFinishRunnable.run()
+                }
+            }
         }
     }
 

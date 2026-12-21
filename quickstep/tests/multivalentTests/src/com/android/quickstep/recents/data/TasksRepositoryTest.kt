@@ -406,6 +406,26 @@ class TasksRepositoryTest {
         }
 
     @Test
+    fun onTaskThumbnailChanged_duringInFlightFetch_isNotLostOrOverwritten() =
+        testScope.runTest {
+            recentsModel.seedTasks(defaultTaskList)
+            systemUnderTest.getAllTaskData(DEFAULT_DISPLAY, forceRefresh = true)
+            taskThumbnailDataSource.preventThumbnailLoad(1)
+
+            launch { systemUnderTest.setVisibleTasks(DEFAULT_DISPLAY, setOf(1)) }
+
+            val freshThumbnailData = createThumbnailData().apply { snapshotId = 42 }
+            taskVisualsChangedDelegate.onTaskThumbnailChanged(1, freshThumbnailData)
+
+            assertThat(systemUnderTest.getThumbnailById(1).first()).isEqualTo(freshThumbnailData)
+
+            taskThumbnailDataSource.completeLoadingForTask(1)
+            testScope.advanceUntilIdle()
+
+            assertThat(systemUnderTest.getThumbnailById(1).first()).isEqualTo(freshThumbnailData)
+        }
+
+    @Test
     @EnableFlags(Flags.FLAG_ENABLE_LOW_RES_THUMBNAIL_PRELOADING)
     fun onHighResLoadingStateChanged_emptyThumbnailDoesNotReplaceValidThumbnail() =
         testScope.runTest {

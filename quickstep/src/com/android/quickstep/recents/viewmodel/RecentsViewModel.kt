@@ -16,6 +16,7 @@
 
 package com.android.quickstep.recents.viewmodel
 
+import android.util.Log
 import com.android.launcher3.Flags.enableLowResThumbnailPreloading
 import com.android.launcher3.dagger.DisplayId
 import com.android.quickstep.recents.data.AppTimersRepository
@@ -25,6 +26,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 class RecentsViewModel
 @Inject
@@ -65,18 +67,30 @@ constructor(
     suspend fun waitForThumbnailsToUpdate(updatedThumbnails: Map<Int, ThumbnailData>?) {
         val visibleThumbnails = updatedThumbnails?.filterKeys { it in visibleTaskIds }
         if (visibleThumbnails.isNullOrEmpty()) return
-        combine(
-                visibleThumbnails.map {
-                    recentsTasksRepository.getThumbnailById(it.key).filter { thumbnailData ->
-                        thumbnailData?.snapshotId == it.value.snapshotId
-                    }
-                }
-            ) {}
-            .first()
+        val result =
+            withTimeoutOrNull(WAIT_FOR_THUMBNAILS_TIMEOUT_MS) {
+                combine(
+                        visibleThumbnails.map {
+                            recentsTasksRepository.getThumbnailById(it.key).filter { thumbnailData ->
+                                thumbnailData?.snapshotId == it.value.snapshotId
+                            }
+                        }
+                    ) {}
+                    .first()
+            }
+        if (result == null) {
+            Log.w(TAG, "Timed out waiting for thumbnails to update: ${visibleThumbnails.keys}")
+        }
     }
 
     suspend fun waitForRunningTaskShowScreenshotToUpdate() {
-        recentsViewData.runningTaskShowScreenshot.filter { it }.first()
+        val result =
+            withTimeoutOrNull(WAIT_FOR_THUMBNAILS_TIMEOUT_MS) {
+                recentsViewData.runningTaskShowScreenshot.filter { it }.first()
+            }
+        if (result == null) {
+            Log.w(TAG, "Timed out waiting for runningTaskShowScreenshot to update")
+        }
     }
 
     fun onReset() {
@@ -92,5 +106,10 @@ constructor(
 
     fun setRunningTaskShowScreenshot(showScreenshot: Boolean) {
         recentsViewData.runningTaskShowScreenshot.value = showScreenshot
+    }
+
+    private companion object {
+        const val TAG = "RecentsViewModel"
+        const val WAIT_FOR_THUMBNAILS_TIMEOUT_MS = 500L
     }
 }

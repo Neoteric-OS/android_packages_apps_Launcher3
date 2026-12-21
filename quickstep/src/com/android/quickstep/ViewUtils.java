@@ -50,11 +50,15 @@ public class ViewUtils {
     private static class FrameHandler implements HardwareRenderer.FrameDrawingCallback,
             ViewRootImpl.SurfaceChangedCallback {
 
+        private static final long FRAME_DRAW_TIMEOUT_MS = 500L;
+
         final ViewRootImpl mViewRoot;
         final Runnable mFinishCallback;
         final BooleanSupplier mCancelled;
         final Handler mHandler;
+        final Runnable mTimeoutRunnable = this::onTimeout;
         boolean mSurfaceCallbackRegistered = false;
+        boolean mTimeoutScheduled = false;
         boolean mFinished;
 
         int mDeferFrameCount = 2;
@@ -90,15 +94,26 @@ public class ViewUtils {
 
         private void onFrame() {
             if (mCancelled.getAsBoolean()) {
+                cancel();
                 return;
             }
 
             if (mDeferFrameCount > 0) {
                 mDeferFrameCount--;
-                schedule();
+                if (!schedule()) {
+                    finish();
+                }
                 return;
             }
 
+            finish();
+        }
+
+        private void onTimeout() {
+            if (mCancelled.getAsBoolean()) {
+                cancel();
+                return;
+            }
             finish();
         }
 
@@ -108,11 +123,24 @@ public class ViewUtils {
                     mSurfaceCallbackRegistered = true;
                     mViewRoot.addSurfaceChangedCallback(this);
                 }
+                if (!mTimeoutScheduled) {
+                    mTimeoutScheduled = true;
+                    mHandler.postDelayed(mTimeoutRunnable, FRAME_DRAW_TIMEOUT_MS);
+                }
                 mViewRoot.registerRtFrameCallback(this);
                 mViewRoot.getView().invalidate();
                 return true;
             }
             return false;
+        }
+
+        private void cancel() {
+            if (mFinished) {
+                return;
+            }
+            mFinished = true;
+            mDeferFrameCount = 0;
+            cleanup();
         }
 
         private void finish() {
@@ -121,10 +149,18 @@ public class ViewUtils {
             }
             mFinished = true;
             mDeferFrameCount = 0;
+            cleanup();
             if (mFinishCallback != null) {
                 mFinishCallback.run();
             }
-            if (mViewRoot != null) {
+        }
+
+        private void cleanup() {
+            if (mTimeoutScheduled) {
+                mHandler.removeCallbacks(mTimeoutRunnable);
+                mTimeoutScheduled = false;
+            }
+            if (mViewRoot != null && mSurfaceCallbackRegistered) {
                 mViewRoot.removeSurfaceChangedCallback(this);
                 mSurfaceCallbackRegistered = false;
             }

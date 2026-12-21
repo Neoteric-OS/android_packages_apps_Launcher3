@@ -261,12 +261,17 @@ internal constructor(
             return
         }
         val recentsView: RecentsView<*, *> = recentsViewContainer.getOverviewPanel()
+        val controller = recentsView.recentsAnimationController
         recentsView.switchToScreenshot {
-            recentsView.finishRecentsAnimation(
-                true, /* toHome */
-                false, /* shouldPip */
-                onCompleteRunnable,
-            )
+            if (recentsView.recentsAnimationController === controller) {
+                recentsView.finishRecentsAnimation(
+                    true, /* toHome */
+                    false, /* shouldPip */
+                    onCompleteRunnable,
+                )
+            } else {
+                onCompleteRunnable.run()
+            }
         }
     }
 

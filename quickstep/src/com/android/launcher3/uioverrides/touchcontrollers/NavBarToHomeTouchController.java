@@ -51,6 +51,7 @@ import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.statemanager.StateManager;
 import com.android.launcher3.touch.SingleAxisSwipeDetector;
 import com.android.launcher3.util.TouchController;
+import com.android.quickstep.RecentsAnimationController;
 import com.android.quickstep.SystemUiProxy;
 import com.android.quickstep.TaskUtils;
 import com.android.quickstep.util.AnimatorControllerWithResistance;
@@ -199,8 +200,13 @@ public class NavBarToHomeTouchController implements TouchController,
                 || (velocity < 0 && fling);
         if (success) {
             RecentsView recentsView = mLauncher.getOverviewPanel();
+            RecentsAnimationController controller = recentsView.getRecentsAnimationController();
             recentsView.switchToScreenshot(null,
-                    () -> recentsView.finishRecentsAnimation(true /* toHome */, null));
+                    () -> {
+                        if (recentsView.getRecentsAnimationController() == controller) {
+                            recentsView.finishRecentsAnimation(true /* toHome */, null);
+                        }
+                    });
             if (mStartState.isRecentsViewVisible) {
                 Runnable onReachedHome = () -> {
                     StateManager.StateListener<LauncherState> listener =

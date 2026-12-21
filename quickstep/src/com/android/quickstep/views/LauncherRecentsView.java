@@ -134,6 +134,9 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
     @Override
     public void reset() {
         super.reset();
+        if (isGestureActive()) {
+            return;
+        }
 
         int recentsActivityRotation = getPagedViewOrientedState().getRecentsActivityRotation();
         setLayoutRotation(recentsActivityRotation, recentsActivityRotation);
