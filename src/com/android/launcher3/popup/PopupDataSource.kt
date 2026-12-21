@@ -118,6 +118,7 @@ object AppWidgetSystemShortcuts : PopupDataMapper {
         }
 
     override fun getPopupDataByItemInfo(itemInfo: ItemInfo): List<PopupData>? {
+        if (itemInfo is LauncherAppWidgetInfo && itemInfo.isFixedWidget) return null
         return if (itemInfo.itemType != ITEM_TYPE_APPWIDGET) null
         else if (itemInfo is LauncherAppWidgetInfo && itemInfo.isReconfigurable) {
             listOf(PopupDataSource.removePopupData, widgetSettingsPopupData)
@@ -203,7 +204,9 @@ constructor(private val renameDialogFactory: HomeScreenFilesRenameDialogFactory)
 object CustomWidgetSystemShortcuts : PopupDataMapper {
 
     override fun getPopupDataByItemInfo(itemInfo: ItemInfo): List<PopupData>? =
-        if (itemInfo.itemType == ITEM_TYPE_CUSTOM_APPWIDGET) listOf(PopupDataSource.removePopupData)
+        if (itemInfo is LauncherAppWidgetInfo && itemInfo.isFixedWidget) null
+        else if (itemInfo.itemType == ITEM_TYPE_CUSTOM_APPWIDGET)
+            listOf(PopupDataSource.removePopupData)
         else null
 }
 

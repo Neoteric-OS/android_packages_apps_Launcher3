@@ -22,6 +22,7 @@ import android.view.View
 import com.android.launcher3.AppWidgetResizeFrame
 import com.android.launcher3.dragndrop.LauncherDragController
 import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.widget.LauncherAppWidgetHostView
 
@@ -34,10 +35,11 @@ class PopupControllerForExtraHomeScreenItems<T>(
     private val popupDataRepository: PopupDataRepository,
     private val dragController: LauncherDragController,
 ) : PopupController<T> where T : Context, T : ActivityContext {
-    override fun show(view: View): Popup {
+    override fun show(view: View): Popup? {
         val container: PopupContainer<T>
         val activityContext: T = ActivityContext.lookupContext(view.context) as T
         val itemInfo = view.tag as ItemInfo
+        if (itemInfo is LauncherAppWidgetInfo && itemInfo.isFixedWidget) return null
         try {
             Trace.beginSection("showPopupMenu")
             container =

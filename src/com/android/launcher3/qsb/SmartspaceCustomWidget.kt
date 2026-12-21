@@ -30,7 +30,8 @@ object SmartspaceCustomWidget : CustomWidget {
 
     override fun updateWidgetInfo(context: Context, info: LauncherAppWidgetProviderInfo) {
         val idp = context.appComponent.idp
-        info.widgetFeatures = AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER
+        info.widgetFeatures = AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER or
+                LauncherAppWidgetProviderInfo.WIDGET_FEATURE_FIXED
         info.resizeMode = AppWidgetProviderInfo.RESIZE_NONE
         info.spanX = idp.numColumns
         info.minSpanX = idp.numColumns

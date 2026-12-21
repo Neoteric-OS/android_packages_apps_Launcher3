@@ -32,6 +32,7 @@ import com.android.launcher3.homescreenfiles.HomeScreenFilesUtils;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtilsKt;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.model.data.LauncherAppWidgetInfo;
 import com.android.launcher3.util.Preconditions;
 
 public class DeleteDropTarget extends ButtonDropTarget {
@@ -70,7 +71,7 @@ public class DeleteDropTarget extends ButtonDropTarget {
      * @return true for items that should have a "Remove" action in accessibility.
      */
     private boolean supportsAccessibilityDrop(ItemInfo info, View view) {
-        return UtilitiesKt.isPersistedModelItem(info);
+        return UtilitiesKt.isPersistedModelItem(info) && canRemove(info);
     }
 
     @Override
@@ -119,7 +120,9 @@ public class DeleteDropTarget extends ButtonDropTarget {
     }
 
     private boolean canRemove(ItemInfo item) {
-        return item.id != ItemInfo.NO_ID;
+        return item.id != ItemInfo.NO_ID
+                && !(item instanceof LauncherAppWidgetInfo widgetInfo
+                        && widgetInfo.isFixedWidget());
     }
 
     /**

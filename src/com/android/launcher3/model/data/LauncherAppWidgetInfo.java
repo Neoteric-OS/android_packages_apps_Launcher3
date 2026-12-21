@@ -101,6 +101,8 @@ public class LauncherAppWidgetInfo extends ItemInfo {
      */
     @Deprecated
     public static final int FEATURE_ROUNDED_CORNERS = 1 << 6;
+    /** Indicates that the widget is permanently placed on the workspace. */
+    public static final int FEATURE_FIXED = 1 << 7;
 
     /**
      * Identifier for this widget when talking with
@@ -181,6 +183,11 @@ public class LauncherAppWidgetInfo extends ItemInfo {
         return appWidgetId <= CUSTOM_WIDGET_ID;
     }
 
+    /** Returns whether this widget is permanently placed on the workspace. */
+    public boolean isFixedWidget() {
+        return widgetFeatures != -1 && (widgetFeatures & FEATURE_FIXED) != 0;
+    }
+
     @Nullable
     @Override
     public ComponentName getTargetComponent() {
@@ -250,6 +257,9 @@ public class LauncherAppWidgetInfo extends ItemInfo {
         }
         if (providerInfo.maxResizeWidth > 0 || providerInfo.maxResizeHeight > 0) {
             widgetFeatures |= FEATURE_MAX_SIZE;
+        }
+        if (providerInfo.isFixedWidget()) {
+            widgetFeatures |= FEATURE_FIXED;
         }
     }
 

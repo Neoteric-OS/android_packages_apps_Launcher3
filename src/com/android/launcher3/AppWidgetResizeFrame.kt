@@ -1035,6 +1035,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 // If widget is not added to view hierarchy, we cannot show resize frame at correct
                 // location
                 if (widget == null || widget.parent == null) return
+                if ((widget.tag as? LauncherAppWidgetInfo)?.isFixedWidget == true) return
                 val activityContext = cellLayout.mActivity
 
                 if (Flags.fixWidgetSinglePtrResize()) {

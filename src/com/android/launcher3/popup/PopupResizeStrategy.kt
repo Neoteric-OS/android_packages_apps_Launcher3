@@ -22,6 +22,7 @@ import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET
 import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.widget.LauncherAppWidgetHostView
 
 /**
@@ -57,5 +58,6 @@ class DefaultPopupResizeStrategy : PopupResizeStrategy {
             cellLayout != null &&
             (itemInfo.itemType == ITEM_TYPE_APPWIDGET ||
                 itemInfo.itemType == ITEM_TYPE_CUSTOM_APPWIDGET) &&
+            !(itemInfo is LauncherAppWidgetInfo && itemInfo.isFixedWidget) &&
             view is LauncherAppWidgetHostView
 }

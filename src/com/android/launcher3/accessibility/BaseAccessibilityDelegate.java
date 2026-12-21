@@ -29,6 +29,7 @@ import com.android.launcher3.UtilitiesKt;
 import com.android.launcher3.dragndrop.DragController;
 import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.model.data.LauncherAppWidgetInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.util.Thunk;
 import com.android.launcher3.views.ActivityContext;
@@ -97,6 +98,9 @@ public abstract class BaseAccessibilityDelegate<T extends Context & ActivityCont
     }
 
     protected boolean itemSupportsAccessibleDrag(ItemInfo item) {
+        if (item instanceof LauncherAppWidgetInfo widgetInfo && widgetInfo.isFixedWidget()) {
+            return false;
+        }
         if (item instanceof WorkspaceItemInfo) {
             // Support the action unless the item is in a context menu.
             return item.screenId >= 0

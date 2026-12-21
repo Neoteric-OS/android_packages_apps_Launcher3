@@ -32,6 +32,12 @@ public class LauncherAppWidgetProviderInfo extends AppWidgetProviderInfo impleme
     public static final String CUSTOM_WIDGET_PACKAGE = "custom-widget";
 
     /**
+     * Launcher-specific widget feature: the widget is permanently placed on the workspace and
+     * cannot be dragged, resized, or removed by the user.
+     */
+    public static final int WIDGET_FEATURE_FIXED = 1 << 30;
+
+    /**
      * The desired number of cells that this widget occupies horizontally in
      * {@link com.android.launcher3.CellLayout}.
      */
@@ -218,6 +224,11 @@ public class LauncherAppWidgetProviderInfo extends AppWidgetProviderInfo impleme
 
     public int getWidgetFeatures() {
         return widgetFeatures;
+    }
+
+    /** Returns whether this widget is permanently placed on the workspace. */
+    public boolean isFixedWidget() {
+        return (widgetFeatures & WIDGET_FEATURE_FIXED) != 0;
     }
 
     public boolean isReconfigurable() {

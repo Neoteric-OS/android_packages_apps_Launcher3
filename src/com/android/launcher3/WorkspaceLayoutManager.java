@@ -25,6 +25,7 @@ import com.android.launcher3.celllayout.CellPosMapper.CellPos;
 import com.android.launcher3.folder.Folder;
 import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.model.data.LauncherAppWidgetInfo;
 import com.android.launcher3.touch.ItemLongClickListener;
 import com.android.launcher3.util.IntSet;
 
@@ -161,7 +162,10 @@ public interface WorkspaceLayoutManager {
         //    2. DuplicateClickableBoundsCheck failure when the bounds of
         //    search_container_workspace doesn't match its draggable child.
         // Retain the condition to avoid regression of the two issues above.
-        if (childId != R.id.search_container_workspace) {
+        // Fixed widgets own their long-click handling and must not become draggable.
+        boolean isFixedWidget = info instanceof LauncherAppWidgetInfo widgetInfo
+                && widgetInfo.isFixedWidget();
+        if (childId != R.id.search_container_workspace && !isFixedWidget) {
             child.setOnLongClickListener(getWorkspaceChildOnLongClickListener());
         }
         if (child instanceof DropTarget) {
