@@ -30,6 +30,7 @@ import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.Utilities
 import com.android.launcher3.dragndrop.FolderAdaptiveIcon
+import com.android.launcher3.icons.BaseIconFactory.Companion.CONFIG_HINT_NO_WRAP
 import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.CacheableShortcutInfo.Companion.getIcon
 import com.android.launcher3.icons.IconCache
@@ -127,6 +128,11 @@ constructor(
         var result: AdaptiveIconDrawable =
             if (mainIcon is AdaptiveIconDrawable) {
                 mainIcon
+            } else if (mainIcon.changingConfigurations and CONFIG_HINT_NO_WRAP != 0) {
+                // Pre-shaped icons (e.g. non-adaptive custom icon pack icons) should not be
+                // wrapped in an AdaptiveIconDrawable with a default background and scaled-down
+                // foreground; let callers fall back to the rendered icon drawable.
+                return null
             } else {
                 // Wrap the main icon in AID
                 LauncherIcons.obtain(context).use { li -> li.wrapToAdaptiveIcon(mainIcon) }

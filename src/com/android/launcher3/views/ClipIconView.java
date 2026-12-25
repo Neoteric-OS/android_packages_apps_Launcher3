@@ -126,8 +126,6 @@ public class ClipIconView extends View implements ClipPathView {
                 ? rect.left - (dp.getDeviceProperties().getWidthPx() - lp.getMarginStart() - lp.width)
                 : rect.left - lp.getMarginStart();
         float dY = rect.top - lp.topMargin;
-        container.setTranslationX(dX);
-        container.setTranslationY(dY);
 
         float minSize = Math.min(lp.width, lp.height);
         float scaleX = rect.width() / minSize;
@@ -144,8 +142,17 @@ public class ClipIconView extends View implements ClipPathView {
 
         if (Float.isNaN(scale) || Float.isInfinite(scale)) {
             // Views are no longer laid out, do not update.
+            container.setTranslationX(dX);
+            container.setTranslationY(dY);
             return;
         }
+
+        if (!mIsAdaptiveIcon) {
+            dX += (rect.width() - lp.width * scale) / 2f;
+            dY += (rect.height() - lp.height * scale) / 2f;
+        }
+        container.setTranslationX(dX);
+        container.setTranslationY(dY);
 
         update(rect, progress, shapeProgressStart, cornerRadius, isOpening, scale, minSize, dp);
 
