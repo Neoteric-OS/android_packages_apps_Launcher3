@@ -261,7 +261,8 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             dismissTaskMenuView();
             Rect sourceBounds = Utilities.getViewBounds(view);
             ActivityOptionsWrapper options = mTarget.getActivityLaunchOptions(view, mItemInfo);
-            if (Launcher.getLauncher(view.getContext()).getStateManager().getState().isRecentsViewVisible) {
+            if (!(mTarget instanceof Launcher launcher)
+                    || launcher.getStateManager().getState().isRecentsViewVisible) {
                 PackageManagerHelper.startDetailsActivityForInfo(view.getContext(), mItemInfo,
                         sourceBounds, options.toBundle());
             } else {
